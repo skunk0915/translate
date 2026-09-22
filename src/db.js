@@ -4,6 +4,25 @@ import { auth } from './auth.js';
 const DB_NAME = 'transrate';
 const DB_VERSION = 1;
 let dbPromise = null;
+let currentDb = null;
+
+export function resetDatabaseConnection() {
+  if (currentDb) {
+    try {
+      currentDb.close();
+    } catch {}
+    currentDb = null;
+  }
+  dbPromise = null;
+}
+
+function isClosingError(err) {
+  if (!err) return false;
+  return (
+    err.name === 'InvalidStateError' ||
+    /closing|closed/i.test(err.message || '')
+  );
+}
 
 function open() {
   if (dbPromise) return dbPromise;
@@ -18,27 +37,69 @@ function open() {
       if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
       if (!db.objectStoreNames.contains('logs')) db.createObjectStore('logs', { keyPath: 'id', autoIncrement: true });
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      currentDb = db;
+      db.onclose = () => {
+        resetDatabaseConnection();
+      };
+      db.onversionchange = () => {
+        resetDatabaseConnection();
+      };
+      resolve(db);
+    };
+    req.onerror = () => {
+      resetDatabaseConnection();
+      reject(req.error);
+    };
   });
   return dbPromise;
 }
 
+async function withRetry(action) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const db = await open();
+      return await action(db);
+    } catch (err) {
+      if (isClosingError(err) && attempt === 0) {
+        console.warn('IndexedDB 接続切断（closing/closed）を検出。再接続して再試行します', err);
+        resetDatabaseConnection();
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
 function tx(store, mode, fn) {
-  return open().then(
+  return withRetry(
     (db) =>
       new Promise((resolve, reject) => {
-        const t = db.transaction(store, mode);
+        let t;
+        try {
+          t = db.transaction(store, mode);
+        } catch (e) {
+          reject(e);
+          return;
+        }
         const s = t.objectStore(store);
         let result;
         try {
           result = fn(s);
         } catch (e) {
           reject(e);
+          return;
         }
         t.oncomplete = () => resolve(result && 'result' in result ? result.result : result);
-        t.onerror = () => reject(t.error);
-        t.onabort = () => reject(t.error);
+        t.onerror = () => {
+          if (isClosingError(t.error)) resetDatabaseConnection();
+          reject(t.error);
+        };
+        t.onabort = () => {
+          if (isClosingError(t.error)) resetDatabaseConnection();
+          reject(t.error);
+        };
       }),
   );
 }
@@ -97,11 +158,18 @@ async function callHistoryApi(action, payload = {}) {
 const localHistory = {
   add: (entry) => tx('history', 'readwrite', (s) => s.add(entry)),
   all: () =>
-    open().then(
+    withRetry(
       (db) =>
         new Promise((resolve, reject) => {
           const out = [];
-          const req = db.transaction('history', 'readonly').objectStore('history').index('ts').openCursor(null, 'prev');
+          let t;
+          try {
+            t = db.transaction('history', 'readonly');
+          } catch (e) {
+            reject(e);
+            return;
+          }
+          const req = t.objectStore('history').index('ts').openCursor(null, 'prev');
           req.onsuccess = () => {
             const c = req.result;
             if (c) {
@@ -109,7 +177,10 @@ const localHistory = {
               c.continue();
             } else resolve(out);
           };
-          req.onerror = () => reject(req.error);
+          req.onerror = () => {
+            if (isClosingError(req.error)) resetDatabaseConnection();
+            reject(req.error);
+          };
         }),
     ),
   remove: (id) => tx('history', 'readwrite', (s) => s.delete(id)),
@@ -119,17 +190,28 @@ const localHistory = {
 
 // サーバーデータをローカルキャッシュに一括同期
 async function syncLocalCache(serverEntries) {
-  const db = await open();
-  return new Promise((resolve, reject) => {
-    const t = db.transaction('history', 'readwrite');
-    const s = t.objectStore('history');
-    s.clear();
-    for (const e of serverEntries) {
-      s.put({ ...e, synced: true });
-    }
-    t.oncomplete = () => resolve();
-    t.onerror = () => reject(t.error);
-  });
+  return withRetry(
+    (db) =>
+      new Promise((resolve, reject) => {
+        let t;
+        try {
+          t = db.transaction('history', 'readwrite');
+        } catch (e) {
+          reject(e);
+          return;
+        }
+        const s = t.objectStore('history');
+        s.clear();
+        for (const e of serverEntries) {
+          s.put({ ...e, synced: true });
+        }
+        t.oncomplete = () => resolve();
+        t.onerror = () => {
+          if (isClosingError(t.error)) resetDatabaseConnection();
+          reject(t.error);
+        };
+      }),
+  );
 }
 
 // ---- 履歴 (サーバー側 SQLite 保存 + IndexedDB キャッシュ/オフラインバッファ) ----
@@ -240,10 +322,16 @@ export const logs = {
   clear: () => tx('logs', 'readwrite', (s) => s.clear()),
   // 古いものから削って LOG_MAX 件に収める
   trim: () =>
-    open().then(
+    withRetry(
       (db) =>
         new Promise((resolve, reject) => {
-          const t = db.transaction('logs', 'readwrite');
+          let t;
+          try {
+            t = db.transaction('logs', 'readwrite');
+          } catch (e) {
+            reject(e);
+            return;
+          }
           const s = t.objectStore('logs');
           const countReq = s.count();
           countReq.onsuccess = () => {
@@ -260,7 +348,10 @@ export const logs = {
             };
           };
           t.oncomplete = () => resolve();
-          t.onerror = () => reject(t.error);
+          t.onerror = () => {
+            if (isClosingError(t.error)) resetDatabaseConnection();
+            reject(t.error);
+          };
         }),
     ),
 };

@@ -1,8 +1,8 @@
 import '../styles/main.scss';
 import { registerSW } from 'virtual:pwa-register';
-import { LANGUAGES, requiredModels, pairSupported, directionSupported, routeFor, allKnownModels, detectTextLang } from './languages.js';
+import { LANGUAGES, WHISPER_MODELS, requiredModels, pairSupported, directionSupported, routeFor, allKnownModels, detectTextLang } from './languages.js';
 import * as online from './online.js';
-import { kv, history } from './db.js';
+import { kv, history, resetDatabaseConnection } from './db.js';
 import { auth } from './auth.js';
 import { log } from './logger.js';
 import { startRemoteLog, deviceId } from './remote-log.js';
@@ -75,10 +75,6 @@ const el = {
   modeChip: $('modeChip'),
   status: $('status'),
   statusText: $('statusText'),
-  modelBanner: $('modelBanner'),
-  modelBannerTitle: $('modelBannerTitle'),
-  modelBannerText: $('modelBannerText'),
-  modelBannerAction: $('modelBannerAction'),
   micBanner: $('micBanner'),
   micBannerText: $('micBannerText'),
   micBannerAction: $('micBannerAction'),
@@ -1312,6 +1308,7 @@ document.addEventListener('visibilitychange', async () => {
     }
   } else if (document.visibilityState === 'visible') {
     acquireWakeLock();
+    resetDatabaseConnection();
     if (settings.speechDetectMode === 'manual') {
       pttRecorder.warmup().catch(() => {});
     }
@@ -1326,6 +1323,7 @@ document.addEventListener('visibilitychange', async () => {
 });
 
 window.addEventListener('pageshow', (e) => {
+  resetDatabaseConnection();
   if (settings.speechDetectMode === 'manual') {
     pttRecorder.warmup().catch(() => {});
   }
@@ -2972,7 +2970,6 @@ el.downloadAll.addEventListener('click', async () => {
   }
   renderStorageInfo();
 });
-el.modelBannerAction.addEventListener('click', () => showView('settings'));
 
 // ---- ログ ----
 async function renderLog() {
@@ -3421,7 +3418,6 @@ globalThis.transrateDebug = {
     downloading: [...downloadWaiters.keys()],
     cached: Object.fromEntries(cachedKeys),
     status: el.statusText.textContent,
-    banner: el.modelBanner.hidden ? null : el.modelBannerTitle.textContent,
     appShellReady,
   }),
 };

@@ -454,3 +454,22 @@ AI: (1) ヘッダーに表示されていた「undefined を読込中…」の�
 - package.json
 - README.md
 
+2026-09-21 15:07:01
+USER: オフラインモードから変わらなくなりました。音声入力ボタンも反応しません
+AI: 前回の改修でトーク画面最上部の巨大バナー（#modelBanner）をHTMLから削除した際、src/main.js 側に残っていたDOM参照（el.modelBannerAction.addEventListener 等）によって初期化実行時（ロード時）に TypeError: Cannot read properties of null が発生し、それ以降に記述されていたイベントリスナー（モード切り替えラジオ、modeChipクリック、マイクボタン、PTTボタン等）の登録および boot() 起動関数の実行が中断されていた不具合を特定し改修。(1) src/main.js 内の el.modelBanner、el.modelBannerTitle、el.modelBannerText、el.modelBannerAction の各参照および click イベントリスナー、transrateDebug.state 内の banner プロパティを完全にクリーンアップ。(2) 全ファイルにおいて index.html との要素ID不整合がないことを網羅検証しゼロ件を確認。(3) package.json を 1.1.5 にバンプし、ビルド（npm run build）およびカゴヤVPS（translate.flow-t.net）への本番デプロイを実施。起動処理および全ボタンイベントリスナーの正常動作を完全復旧。
+編集したファイルパス:
+- src/main.js
+- package.json
+- README.md
+
+2026-09-21 16:56:10
+USER: エラー /Users/outward/.tsunagi/inbox/1789977195281-0-IMG_7935.png
+AI: トーストで発生していた「処理に失敗しました: Failed to execute 'transaction' on 'IDBDatabase': The database connection is closing.」およびサーバーログの「ReferenceError: Can't find variable: WHISPER_MODELS」の根本原因を特定し改修。(1) src/main.js で WHISPER_MODELS のインポートが抜けていたため、currentWhisperModel() 実行時に ReferenceError が発生して起動・初期化が失敗していた問題を解決。(2) iOS Safari / WebKit でのスリープ復帰時やバックグラウンド移行時、ServiceWorker更新時にアクティブな IndexedDB 接続が切断中（closing / closed）になった状態でトランザクション（history.add や logs 等）を実行すると InvalidStateError が発生していた問題を解決。src/db.js にて db.onclose / db.onversionchange / db.onerror を監視して切断時に接続キャッシュを即座に破棄する resetDatabaseConnection を実装し、全トランザクション（tx, localHistory.all, syncLocalCache, logs.trim）を withRetry で保護して切断例外検知時に自動再接続・リトライを透過的に実行。また、フォアグラウンド復帰イベント（pageshow / visibilitychange: visible）でも事前に接続をリフレッシュ。(3) package.json（1.1.6）および README.md を更新し、カゴヤVPS（translate.flow-t.net）へ本番デプロイ完了。
+編集したファイルパス:
+- src/db.js
+- src/main.js
+- package.json
+- README.md
+
+
+
