@@ -169,6 +169,8 @@ Gemini の API キーは Google Cloud 側でサーバーの IPv4(`133.18.144.38`
 - **保存状態の表示**: 設定画面の言語データ欄に、アプリ本体のオフライン保存(Service Worker のインストール)完了状況、保存容量、自動削除からの保護(`navigator.storage.persisted()`)を表示します。起動時、保存済みモデルがあれば `navigator.storage.persist()` を要求します。
 - **UI初期化とイベントリスナーの堅牢化**: HTML構造変更時に不要となった旧DOM参照（旧モデルバナー等）を完全クリーンアップし、スクリプト評価時や起動時（`boot()`）に例外が発生して後続のイベントリスナー（マイクボタン、PTTボタン、モード切り替え等）の登録が中断される事故を防止。また、言語モデル定義（`WHISPER_MODELS`）のインポート漏れを解消。
 - **IndexedDB 接続切断の自己再接続リトライ**: iOS Safari / WebKit でのスリープ復帰時やバックグラウンド移行時、ServiceWorker更新時に発生する `The database connection is closing.`（切断中例外）を検知し、切断状態の古い接続を即座に破棄して自動再接続・リトライする `withRetry` 機構を全トランザクションに実装。フォアグラウンド復帰イベント（`pageshow` / `visibilitychange`）でのプロアクティブな接続リセットと合わせて、接続切断による保存失敗エラーを完全根絶。
+- **モバイルでのダブルタップ拡大・ピンチズーム抑止**: スマホ利用時の素早い連続タップによる画面の意図しないズーム（拡大）を防止するため、ビューポート（`user-scalable=no`）、CSS（全要素への `touch-action: manipulation`）、および JavaScript（`dblclick` / `gesturestart` のデフォルト動作抑止）の3重対策を適用。
+
 
 ## ディレクトリ
 

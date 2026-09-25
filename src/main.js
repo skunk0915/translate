@@ -3403,6 +3403,15 @@ el.micBannerAction.addEventListener('click', () => {
 el.stopSpeak.addEventListener('click', () => tts.stop());
 document.querySelectorAll('.tabbar__item').forEach((b) => b.addEventListener('click', () => showView(b.dataset.viewTarget)));
 
+// ダブルタップ拡大およびピンチズームの抑止（スマホ利用時の誤拡大防止）
+document.addEventListener('dblclick', (e) => {
+  e.preventDefault();
+}, { passive: false });
+
+document.addEventListener('gesturestart', (e) => {
+  e.preventDefault();
+});
+
 // 捕捉されなかったエラーも処理ログに残す(サーバーへ送られ、開発者が追跡できる)
 window.addEventListener('error', (e) => log.error('未処理のエラー', { message: e.message, source: e.filename, line: e.lineno, col: e.colno }));
 window.addEventListener('unhandledrejection', (e) =>

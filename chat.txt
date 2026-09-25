@@ -471,5 +471,23 @@ AI: トーストで発生していた「処理に失敗しました: Failed to e
 - package.json
 - README.md
 
+2026-09-22 19:13:27
+USER: スマホで使っている時にダブルタップで拡大するのをやめてください
+AI: スマホ（iOS Safari / Android Chrome）での利用時に素早くダブルタップした際、画面が意図せずズーム（拡大）してしまう問題を解消するため、3重の防止策を実装。(1) index.html の viewport meta タグに user-scalable=no を追加。(2) styles/main.scss において html, body, 全要素（*）、.app、および全インタラクティブ要素（button, a, input, select, textarea）に touch-action: manipulation を適用し、ブラウザのダブルタップズーム判定を無効化（300msのタップ遅延も解消）。(3) src/main.js にて dblclick および gesturestart（ピンチズーム）のデフォルト動作を抑止するイベントリスナーを追加。(4) package.json（1.1.7）および README.md を更新し、カゴヤVPS（translate.flow-t.net）へ本番デプロイ完了。
+編集したファイルパス:
+- index.html
+- styles/main.scss
+- src/main.js
+- package.json
+- README.md
 
 
+
+
+
+2026-09-25 11:50:01
+USER: それぞれのプロジェクトでパス変わったことで起こる問題は各プロジェクト内で修正してそのプロジェクトのchat.txtやgitコミット履歴に残して
+AI: 外付けHDD（/Volumes/8TB/pj外部/transrate）への移行に伴い、プロジェクト内のパス依存関係を確認および更新しました。
+編集したファイルパス:
+- （相対パス設計のためコード修正なし）
+- chat.txt

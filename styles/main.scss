@@ -59,6 +59,7 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  touch-action: manipulation;
 }
 html,
 body {
@@ -74,12 +75,16 @@ body {
   overscroll-behavior: none;
   // 画面全体は動かさず、各ビューの中だけを縦スクロールさせる(左右のブレ防止)
   overflow: hidden;
+  touch-action: manipulation;
 }
 button,
 input,
-select {
+select,
+textarea,
+a {
   font: inherit;
   color: inherit;
+  touch-action: manipulation;
 }
 button {
   cursor: pointer;
@@ -98,6 +103,7 @@ button {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  touch-action: manipulation;
 }
 
 .topbar {
